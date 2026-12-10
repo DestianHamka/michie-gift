@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>A Little Gift for Michie</title>
+  <meta name="description" content="A quiet little Christmas and birthday gift, made with care." />
+  <meta name="theme-color" content="#0f291e" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230f291e'/%3E%3Cpath d='M30 42h40v34H30z' fill='%23d4af37'/%3E%3Cpath d='M50 42v34M30 50h40' stroke='%230f291e' stroke-width='4'/%3E%3Cpath d='M50 42c-12 0-16-14-6-16 6-1 6 8 6 16zm0 0c12 0 16-14 6-16-6-1-6 8-6 16z' fill='%23d4af37'/%3E%3C/svg%3E" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['"Playfair Display"', 'Georgia', 'serif'],
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            hand: ['Caveat', 'cursive']
+          }
+        }
+      }
+    };
+  </script>
+
+  <link rel="stylesheet" href="./style.css" />
+
+  <script src="./config.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+
+<body class="theme-christmas">
+  <!-- Themed background layers -->
+  <div class="bg-layer" aria-hidden="true">
+    <div class="bg-christmas"></div>
+    <div class="bg-birthday"></div>
+  </div>
+
+  <!-- Snow / confetti canvas -->
+  <canvas id="fxCanvas" aria-hidden="true"></canvas>
+
+  <!--
+    Live YouTube audio host.
+    This must stay in the DOM (never display:none) so mobile and desktop
+    browsers keep the IFrame player alive while the UI around it changes.
+    Position in the CSS keeps it effectively invisible without removing it
+    from layout/compositing.
+  -->
+  <div id="ytPlayerHost" class="yt-player-host" aria-hidden="true">
+    <div id="ytGlobalPlayer"></div>
+  </div>
+
+  <!-- Birthday flower curtain reveal -->
+  <div id="petalSweep" class="petal-sweep" aria-hidden="true"></div>
+
+  <!-- Opening intro -->
+  <div id="introOverlay" class="intro-overlay" role="dialog" aria-modal="true" aria-labelledby="introLine">
+    <div id="introParticles" class="intro-particles" aria-hidden="true"></div>
+    <div class="intro-inner">
+      <div class="intro-gift" aria-hidden="true">
+        <span class="intro-gift-lid"></span>
+        <span class="intro-gift-body"></span>
+        <span class="intro-spark intro-spark-1">✦</span>
+        <span class="intro-spark intro-spark-2">✦</span>
+        <span class="intro-spark intro-spark-3">✦</span>
+      </div>
+      <p class="intro-kicker">a little gift for Michie</p>
+      <h1 id="introLine" class="intro-line">before u see a gift<br />u must answer the question</h1>
+      <button id="introStart" class="btn btn-gold intro-btn" type="button">Start the check-in</button>
+      <p class="intro-hint">three gentle questions · no wrong answers</p>
+    </div>
+  </div>
+
+  <!-- Discreet utility bar -->
+  <div class="topbar">
+    <span id="previewPill" class="preview-pill hidden">preview</span>
+
+    <button id="soundBtn" class="icon-btn" type="button" aria-label="Toggle ambient sound" aria-pressed="false" title="Ambient sound">
+      <svg id="soundOffIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M11 5 6.5 9H3v6h3.5L11 19V5Z" />
+        <path d="m16 9 5 6M21 9l-5 6" />
+      </svg>
+      <svg id="soundOnIcon" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M11 5 6.5 9H3v6h3.5L11 19V5Z" />
+        <path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" />
+      </svg>
+    </button>
+
+    <button id="qrBtn" class="icon-btn" type="button" aria-label="Get QR code" title="Get QR code">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="3" width="7" height="7" rx="1.2" />
+        <rect x="14" y="3" width="7" height="7" rx="1.2" />
+        <rect x="3" y="14" width="7" height="7" rx="1.2" />
+        <path d="M14 14h3v3h-3zM19.5 14v3M14 19.5h3.5M20 19.5h.5" />
+      </svg>
+    </button>
+  </div>
+
+  <main class="app-shell">
+    <!-- Persistent app tabs -->
+    <nav id="appTabs" class="app-tabs" aria-label="Gift sections">
+      <button class="app-tab is-active" type="button" data-tab="hub" aria-current="page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 11.2 12 4l8 7.2" />
+          <path d="M6.2 9.6V20h11.6V9.6" />
+          <path d="M10 20v-5.4h4V20" />
+        </svg>
+        <span>Gift</span>
+      </button>
+      <button class="app-tab" type="button" data-tab="music">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 18V6l10-2v12" />
+          <circle cx="6.5" cy="18" r="2.5" />
+          <circle cx="16.5" cy="16" r="2.5" />
+        </svg>
+        <span>Music</span>
+      </button>
+      <button id="tabMemories" class="app-tab hidden" type="button" data-tab="memories">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" />
+          <path d="M18 16.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" />
+        </svg>
+        <span>One More Thing</span>
+      </button>
+    </nav>
+
+    <!-- ============================= STEP 1: CHECK-IN ============================= -->
+    <section id="view-quiz" class="view view-center is-active" aria-labelledby="quizHeading">
+      <div class="w-full max-w-xl mx-auto">
+        <header class="text-center mb-7">
+          <p class="eyebrow">a little check-in</p>
+          <h1 id="quizHeading" class="display mt-3" style="font-size: clamp(2.5rem, 7vw, 3.6rem);">Hey, Michie</h1>
+          <p class="muted mt-3 text-sm leading-relaxed max-w-md mx-auto">
+            No pressure and no wrong answers — just three gentle questions about how you've been lately.
+          </p>
+        </header>
+
+        <div id="quizCard" class="paper p-6 sm:p-8" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- ============================= STEP 2: CHOICE HUB ============================= -->
+    <section id="view-hub" class="view hidden" aria-labelledby="hubHeading">
+      <div class="w-full max-w-4xl mx-auto">
+        <header class="text-center">
+          <p class="eyebrow">a little something, just for you</p>
+          <h1 id="hubHeading" class="display mt-4" style="font-size: clamp(2.6rem, 8vw, 4.2rem);">
+            A Little Something<br class="hidden sm:block" /> for You
+          </h1>
+          <p id="hubGreeting" class="mt-6 max-w-2xl mx-auto text-[15px] sm:text-base leading-relaxed" style="color: var(--fg-muted);"></p>
+          <p class="mt-6 font-hand text-2xl sm:text-3xl" style="color: var(--gold-on-page);">
+            mau lanjut liat lagi? aku ada pilihan nih
+          </p>
+        </header>
+
+        <div class="grid sm:grid-cols-2 gap-4 sm:gap-5 mt-10 max-w-3xl mx-auto items-stretch">
+          <button class="gift-card" type="button" data-gift="christmas">
+            <span class="gift-icon" aria-hidden="true">🎄</span>
+            <span class="gift-kicker">always unlocked</span>
+            <span class="display block mt-4" style="font-size: 1.55rem; color: #1b2b22;">Merry Christmas Gift</span>
+            <span class="block mt-2 text-sm leading-relaxed" style="color: #5b6a60;">
+              Seven little notes, each one sealed and waiting whenever you're ready.
+            </span>
+            <span class="gift-cta">Open gift <span aria-hidden="true">→</span></span>
+          </button>
+
+          <div id="birthdayCard" class="flex"></div>
+
+          <button class="gift-card gift-card-wide sm:col-span-2" type="button" data-gift="closing">
+            <span class="gift-icon" aria-hidden="true">✨</span>
+            <span class="gift-kicker">one last note</span>
+            <span class="display block mt-4" style="font-size: 1.55rem; color: #1b2b22;">Closing Page</span>
+            <span class="block mt-2 text-sm leading-relaxed" style="color: #5b6a60;">
+              A quiet closing note before you go, with a little extra warmth.
+            </span>
+            <span class="gift-cta">Read the note <span aria-hidden="true">→</span></span>
+          </button>
+        </div>
+
+        <div class="text-center mt-8">
+          <button id="retakeBtn" class="text-[11px] font-semibold tracking-[0.14em] uppercase underline decoration-1 underline-offset-4 transition-colors" style="color: var(--fg-muted);" type="button">
+            Take Check-In Again
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================= STEP 3A: CHRISTMAS ============================= -->
+    <section id="view-christmas" class="view hidden" aria-labelledby="christmasHeading">
+      <div class="closing-ornaments" aria-hidden="true">
+        <span class="orn orn-1">🎄</span>
+        <span class="orn orn-2">✦</span>
+        <span class="orn orn-3">❄</span>
+        <span class="orn orn-4">🎁</span>
+        <span class="orn orn-6">⭐</span>
+        <span class="orn orn-8">✦</span>
+      </div>
+      <div class="w-full max-w-5xl mx-auto">
+        <div class="flex items-center justify-between gap-4">
+          <button class="back-link" type="button" data-back>← Choices</button>
+          <span class="eyebrow">Christmas gift</span>
+        </div>
+
+        <header class="text-center mt-10 sm:mt-12">
+          <div class="garland" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <p class="eyebrow mt-8">seven little notes</p>
+          <h1 id="christmasHeading" class="display mt-4" style="font-size: clamp(2.4rem, 7vw, 3.8rem);">
+            Merry Christmas, Michie
+          </h1>
+          <p class="muted mt-4 max-w-lg mx-auto text-sm leading-relaxed">
+            Open them one at a time, in any order. There's no rush at all.
+          </p>
+          <div id="christmasMusic" class="music-host mt-7"></div>
+        </header>
+
+        <div id="christmasGrid" class="letters-grid mt-10 sm:mt-12"></div>
+        <div id="christmasSpecial" class="mt-4 sm:mt-6 flex justify-center"></div>
+
+        <div id="christmasBell" class="bell-host mt-12 sm:mt-16 max-w-2xl mx-auto" data-bell="christmas"></div>
+
+        <div class="text-center mt-12 sm:mt-14">
+          <div class="ornament-line text-xs" aria-hidden="true"><span>✦</span></div>
+          <p id="christmasClosing" class="closing-note mt-5 max-w-xl mx-auto"></p>
+          <button class="btn btn-gold mt-8" type="button" data-back>Back to Choices</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================= STEP 3B: BIRTHDAY ============================= -->
+    <section id="view-birthday" class="view hidden" aria-labelledby="birthdayHeading">
+      <div class="w-full max-w-4xl mx-auto">
+        <div class="flex items-center justify-between gap-4">
+          <button class="back-link" type="button" data-back>← Choices</button>
+          <span class="eyebrow">Birthday gift</span>
+        </div>
+
+        <header class="text-center mt-10 sm:mt-12">
+          <p class="eyebrow">a new chapter</p>
+          <h1 id="birthdayHeading" class="display mt-4" style="font-size: clamp(2.5rem, 7.5vw, 4rem);">
+            Happy Birthday, Michie
+          </h1>
+          <p class="muted mt-4 max-w-lg mx-auto text-sm leading-relaxed">
+            Five letters, one photo, and a final message from Ian — all waiting for you.
+          </p>
+          <div id="birthdayMusic" class="music-host mt-7"></div>
+        </header>
+
+        <div id="birthdayTop" class="birthday-row mt-10 sm:mt-12"></div>
+        <div id="birthdayPolaroid"></div>
+        <div id="birthdayNote"></div>
+        <div id="birthdayBottom" class="birthday-row bottom mt-10 sm:mt-12"></div>
+
+        <p class="birthday-finish-hint">
+          Finish the fifth letter and close it — Ian's special message and song come next.
+        </p>
+
+        <div id="birthdayBell" class="bell-host mt-12 sm:mt-16 max-w-2xl mx-auto" data-bell="birthday"></div>
+
+        <div class="text-center mt-12 sm:mt-14">
+          <div class="ornament-line text-xs" aria-hidden="true"><span>✦</span></div>
+          <p id="birthdayClosing" class="closing-note mt-5 max-w-xl mx-auto"></p>
+          <button class="btn btn-gold mt-8" type="button" data-back>Back to Choices</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================= IAN'S MESSAGE & SONG ============================= -->
+    <section id="view-ian" class="view view-ian hidden" aria-labelledby="ianHeading">
+      <div class="w-full max-w-3xl mx-auto ian-shell">
+        <div class="ian-top">
+          <button class="back-link" type="button" data-ian-back>← Birthday gift</button>
+          <span class="eyebrow">ian's special message &amp; song</span>
+        </div>
+
+        <header class="text-center mt-10 sm:mt-12">
+          <p class="eyebrow">one last thing</p>
+          <h1 id="ianHeading" class="display mt-4" style="font-size: clamp(2.4rem, 7vw, 3.6rem);">
+            For You, Michie
+          </h1>
+          <p id="ianViewIntro" class="muted mt-4 max-w-md mx-auto text-sm leading-relaxed"></p>
+          <div id="ianMusic" class="music-host mt-7"></div>
+        </header>
+
+        <div id="ianMessageBody" class="ian-message mt-10 sm:mt-12"></div>
+
+        <div class="text-center mt-12 sm:mt-14">
+          <div class="ornament-line text-xs" aria-hidden="true"><span>✦</span></div>
+          <button class="btn btn-gold mt-8" type="button" data-ian-back>Back to Birthday gift</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================= MUSIC TAB ============================= -->
+    <section id="view-music" class="view hidden" aria-labelledby="musicHeading">
+      <div class="w-full max-w-5xl mx-auto">
+        <header class="text-center">
+          <p class="eyebrow">the playlist</p>
+          <h1 id="musicHeading" class="display mt-4" style="font-size: clamp(2.4rem, 7vw, 3.8rem);">
+            Music, Michie
+          </h1>
+          <p class="muted mt-4 max-w-lg mx-auto text-sm leading-relaxed">
+            Three songs in one place. Pick a track, or open it on YouTube if the player here stays quiet.
+          </p>
+        </header>
+
+        <div class="yt-watch mt-9 sm:mt-11">
+          <div class="yt-stage">
+            <div id="musicEmbed" class="music-embed"></div>
+            <p id="musicEmbedNote" class="embed-note hidden"></p>
+          </div>
+
+          <div class="yt-watch-meta">
+            <div class="min-w-0">
+              <p class="eyebrow" id="musicNowKicker">now playing</p>
+              <h2 id="musicNowTitle" class="display music-now-title">Last Christmas — Wham!</h2>
+            </div>
+            <a id="musicOpenLink" class="btn btn-ghost music-open-btn" href="https://youtu.be/KhqNTjbQ71A" target="_blank" rel="noopener">
+              Open on YouTube <span aria-hidden="true">↗</span>
+            </a>
+          </div>
+
+          <ol id="musicPlaylist" class="music-playlist" aria-label="Song list"></ol>
+
+          <p class="music-tab-note">
+            Some videos are embed-restricted by their owners. If a track cannot play in the frame, the link above always works.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================= ONE MORE THING ============================= -->
+    <section id="view-memories" class="view view-memories hidden" aria-labelledby="memoriesHeading">
+      <canvas id="memoriesFx" class="memories-fx" aria-hidden="true"></canvas>
+      <div class="w-full max-w-5xl mx-auto memory-content">
+        <header class="text-center memory-head">
+          <p class="eyebrow">one more thing</p>
+          <h1 id="memoriesHeading" class="display mt-4" style="font-size: clamp(2.4rem, 7vw, 3.8rem);">
+            A Few Little Memories
+          </h1>
+          <p class="muted mt-4 max-w-xl mx-auto text-sm leading-relaxed">
+            Three slides, a handful of screenshots, and the gifts that followed. There is a small button below first.
+          </p>
+        </header>
+
+        <div id="dodgeStage" class="dodge-stage">
+          <button id="dodgeBtn" class="dodge-btn" type="button">pencet ini</button>
+          <p class="dodge-hint">it moves three times — then the slides open</p>
+        </div>
+
+        <div id="memoryShowcase" class="memory-showcase hidden" aria-live="polite">
+          <div class="memory-viewport">
+            <div id="memoryTrack" class="memory-track"></div>
+          </div>
+
+          <div class="memory-controls">
+            <button id="memoryPrev" class="memory-nav" type="button" aria-label="Previous slide">←</button>
+            <div id="memoryDots" class="memory-dots" role="tablist" aria-label="Memory slides"></div>
+            <button id="memoryNext" class="memory-nav" type="button" aria-label="Next slide">→</button>
+          </div>
+          <p id="memoryCount" class="memory-count" aria-hidden="true"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================= CLOSING PAGE ============================= -->
+    <section id="view-closing" class="view hidden" aria-labelledby="closingHeading">
+      <div class="closing-ornaments" aria-hidden="true">
+        <span class="orn orn-1">🎄</span>
+        <span class="orn orn-2">✦</span>
+        <span class="orn orn-3">❄</span>
+        <span class="orn orn-4">🎁</span>
+        <span class="orn orn-5">✦</span>
+        <span class="orn orn-6">⭐</span>
+        <span class="orn orn-7">❄</span>
+        <span class="orn orn-8">✦</span>
+      </div>
+
+      <div class="w-full max-w-3xl mx-auto">
+        <div class="flex items-center justify-between gap-4">
+          <button class="back-link" type="button" data-back>← Choices</button>
+          <span class="eyebrow">closing note</span>
+        </div>
+
+        <header class="text-center mt-10 sm:mt-12">
+          <div class="garland" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <p class="eyebrow mt-8">before you go</p>
+          <h1 id="closingHeading" class="display mt-4" style="font-size: clamp(2.4rem, 7vw, 3.8rem);">
+            Merry Christmas, Michie
+          </h1>
+        </header>
+
+        <div class="closing-card mt-10 sm:mt-12">
+          <p id="closingIanMessage"></p>
+          <div class="ornament-line text-[10px] my-7" aria-hidden="true"><span>✦</span></div>
+          <p id="finalClosingWords" class="final-words"></p>
+        </div>
+
+        <div id="memoriesCta" class="memories-cta hidden">
+          <p class="muted text-sm">There is still one more little thing waiting.</p>
+          <button class="btn btn-ghost mt-4" type="button" data-memories-link>
+            One more thing <span aria-hidden="true">→</span>
+          </button>
+        </div>
+
+        <div class="text-center mt-12 sm:mt-14">
+          <div class="ornament-line text-xs" aria-hidden="true"><span>✦</span></div>
+          <button class="btn btn-gold mt-8" type="button" data-back>Back to Choices</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============================= LETTER MODAL ============================= -->
+  <div id="letterModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="letterTitle" aria-hidden="true">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-panel">
+      <div class="modal-head">
+        <span id="letterEyebrow" class="eyebrow"></span>
+        <button class="modal-x" type="button" data-close aria-label="Close letter">✕</button>
+      </div>
+      <div class="modal-scroll">
+        <h2 id="letterTitle" class="display text-3xl sm:text-4xl" style="color: #1b2b22;"></h2>
+        <div class="ornament-line text-[10px] mt-4 mb-6" style="color: #a8842a;" aria-hidden="true"><span>✦</span></div>
+        <div id="letterBody" class="letter-content"></div>
+        <button class="btn btn-gold w-full mt-8" type="button" data-close>Close letter</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================= QR MODAL ============================= -->
+  <div id="qrModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="qrTitle" aria-hidden="true">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-panel qr-panel">
+      <div class="modal-head">
+        <span class="eyebrow">share the gift</span>
+        <button class="modal-x" type="button" data-close aria-label="Close QR code">✕</button>
+      </div>
+      <div class="modal-scroll">
+        <h2 id="qrTitle" class="display text-2xl sm:text-3xl" style="color: #1b2b22;">Scan to open</h2>
+        <p class="text-sm mt-2 leading-relaxed" style="color: #6d7669;">
+          Point a camera at this code to open the gift. Save the image if you'd like to print it or send it along.
+        </p>
+
+        <div class="mt-5">
+          <div id="qrLoading" class="qr-loading">
+            <span class="spinner" aria-hidden="true"></span>
+            <span>Preparing your QR code…</span>
+          </div>
+          <div id="qrPreview" class="qr-preview hidden"></div>
+          <p id="qrError" class="hidden text-sm text-center mt-4" style="color: #9a4b3c;"></p>
+        </div>
+
+        <p id="qrUrl" class="qr-url mt-4"></p>
+        <button id="qrDownload" class="btn btn-gold w-full mt-5" type="button" disabled>Download QR Image</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================= SPECIAL MESSAGE CODE ============================= -->
+  <div id="codeModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="codeTitle" aria-hidden="true">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-panel code-panel">
+      <div class="modal-head">
+        <span class="eyebrow">special message</span>
+        <button class="modal-x" type="button" data-close aria-label="Close code entry">✕</button>
+      </div>
+      <div class="modal-scroll">
+        <h2 id="codeTitle" class="display text-2xl sm:text-3xl" style="color: #1b2b22;">Two digits to unlock</h2>
+        <p class="text-sm mt-2 leading-relaxed" style="color: #6d7669;">
+          This one is sealed a little tighter. Enter the two-digit code to open it.
+        </p>
+
+        <div id="codeExplainer" class="code-explainer"></div>
+
+        <form id="codeForm" class="mt-5" autocomplete="off" novalidate>
+          <span class="eyebrow block" style="color: #a8842a;">Clue</span>
+          <p id="codeClue" class="code-clue mt-2"></p>
+          <p id="codeExtraClue" class="code-clue-extra hidden"></p>
+          <input id="codeInput" class="code-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="··" aria-label="Two digit code" aria-describedby="codeError" />
+          <p id="codeError" class="code-error" role="alert"></p>
+          <button class="btn btn-gold w-full mt-4" type="submit">Unlock message</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Gift opening transition -->
+  <div id="giftOpen" class="gift-open" aria-hidden="true">
+    <div class="gift-open-inner">
+      <div class="gift-box">
+        <span class="gift-box-glow"></span>
+        <span class="gift-box-lid"><span class="gift-box-bow"></span></span>
+        <span class="gift-box-body"><span class="gift-box-ribbon"></span></span>
+      </div>
+      <p class="gift-open-text">opening your gift…</p>
+    </div>
+  </div>
+
+  <!-- Christmas gift opening burst (full-screen blizzard + gift box) -->
+  <div id="christmasBurst" class="xmas-burst" aria-hidden="true">
+    <div id="xmasBurstParticles" class="xmas-burst-particles"></div>
+    <div class="xmas-burst-inner">
+      <div class="xmas-box">
+        <span class="xmas-box-glow"></span>
+        <span class="xmas-box-lid"><span class="xmas-box-bow"></span></span>
+        <span class="xmas-box-body"><span class="xmas-box-ribbon"></span></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden QR render target -->
+  <div id="qrRender" aria-hidden="true"></div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <noscript>
+    <div style="position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 2rem; background: #0f291e; color: #fdfbf7; text-align: center; font-family: sans-serif;">
+      This little gift needs JavaScript enabled to open. Thank you for understanding.
+    </div>
+  </noscript>
+</body>
+</html>
