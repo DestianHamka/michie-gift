@@ -13,7 +13,9 @@
 html {
   -webkit-text-size-adjust: 100%;
   scroll-behavior: smooth;
+  height: auto;
   overflow-x: clip;
+  overflow-y: auto;
 }
 
 :root {
@@ -52,7 +54,9 @@ body {
   font-family: var(--font-sans);
   background-color: #0f291e;
   color: var(--fg);
+  height: auto;
   overflow-x: clip;
+  overflow-y: visible;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   transition: background-color 1s ease, color 0.9s ease;
@@ -849,11 +853,14 @@ body.theme-birthday .bg-birthday {
   min-width: 0;
 }
 
-/* Birthday content scrolls cleanly on small screens and with long letters. */
+/* Birthday and Ian views grow with their content so the page scrolls freely. */
 #view-birthday,
 #view-ian {
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
+  height: auto;
+  max-height: none;
+  overflow-x: clip;
+  overflow-y: visible;
+  overscroll-behavior-y: auto;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -1359,6 +1366,10 @@ body.theme-birthday .bg-birthday {
 }
 
 /* ---------- Modals ---------- */
+html.modal-open {
+  overflow-y: hidden;
+}
+
 .modal {
   position: fixed;
   inset: 0;

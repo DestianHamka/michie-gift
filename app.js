@@ -517,7 +517,7 @@
     state.openModalId = id;
     modal.classList.add("open");
     modal.setAttribute("aria-hidden", "false");
-    document.body.style.overflow = "hidden";
+    document.documentElement.classList.add("modal-open");
 
     window.setTimeout(() => {
       const closeButton = $(".modal-x", modal);
@@ -531,7 +531,9 @@
     modal.classList.remove("open");
     modal.setAttribute("aria-hidden", "true");
     if (state.openModalId === id) state.openModalId = null;
-    document.body.style.overflow = "";
+    if (!document.querySelector(".modal.open")) {
+      document.documentElement.classList.remove("modal-open");
+    }
 
     if (state.lastFocused && typeof state.lastFocused.focus === "function") {
       const target = state.lastFocused;
@@ -1246,8 +1248,6 @@
     if (error) error.textContent = "";
     const input = $("#codeInput");
     if (input) input.value = "";
-
-    mountSpecialExplainer($("#codeExplainer"));
 
     if (trigger) state.lastFocused = trigger;
     openModal("codeModal", trigger);
