@@ -26,6 +26,41 @@
   const PREVIEW = params.get("preview") === "true" || params.get("preview") === "1";
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  /*
+   * Birthday lock: locked before March 8, 2027 (local time) and open from
+   * that date onward. Keeping the unlock year explicit means the gift stays
+   * locked right now instead of re-opening immediately after a past March 8.
+   */
+  const BIRTHDAY_UNLOCK_YEAR = Number.isInteger(CONFIG.birthdayUnlockYear)
+    ? CONFIG.birthdayUnlockYear
+    : 2027;
+  const BIRTHDAY_MONTH = Number.isInteger(CONFIG.birthdayMonth) ? CONFIG.birthdayMonth : 3;
+  const BIRTHDAY_DAY = Number.isInteger(CONFIG.birthdayDay) ? CONFIG.birthdayDay : 8;
+
+  function birthdayUnlockDate() {
+    return new Date(BIRTHDAY_UNLOCK_YEAR, BIRTHDAY_MONTH - 1, BIRTHDAY_DAY, 0, 0, 0, 0);
+  }
+
+  function isBirthdayUnlocked() {
+    if (PREVIEW) return true;
+    return Date.now() >= birthdayUnlockDate().getTime();
+  }
+
+  function formatUnlockDate() {
+    return birthdayUnlockDate().toLocaleDateString(undefined, {
+      month: "long",
+      day: "numeric"
+    });
+  }
+
+  function formatUnlockDateLong() {
+    return birthdayUnlockDate().toLocaleDateString(undefined, {
+      month: "long",
+      day: "numeric",
+      year: "numeric"
+    });
+  }
+
   const $ = (selector, root) => (root || document).querySelector(selector);
   const $$ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
 
@@ -927,22 +962,93 @@
   }
 
   /* ------------------------------------------------------------------ *
-   *  Step 2 — choice hub
+   *  Step 2 — choice hub & birthday lock
    * ------------------------------------------------------------------ */
+  const LOCK_ICON_SVG =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2"></rect><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"></path><circle cx="12" cy="15.4" r="1.2" fill="currentColor" stroke="none"></circle></svg>';
+
   function renderBirthdayCard() {
     const host = $("#birthdayCard");
     if (!host) return;
 
+    if (isBirthdayUnlocked()) {
+      host.innerHTML =
+        '<button class="gift-card" type="button" data-gift="birthday">' +
+        '<span class="gift-icon" aria-hidden="true">🎂</span>' +
+        (PREVIEW
+          ? '<span class="preview-chip">Preview</span>'
+          : '<span class="gift-kicker">unlocked</span>') +
+        '<span class="block mt-4 display" style="font-size:1.55rem;color:#1b2b22;">Birthday Gift</span>' +
+        '<span class="block mt-2 text-sm leading-relaxed" style="color:#5b6a60;">Five letters, one photo, and a final message from Ian.</span>' +
+        '<span class="gift-cta">Open gift <span aria-hidden="true">→</span></span>' +
+        "</button>";
+      return;
+    }
+
+    const shortDate = escapeHtml(formatUnlockDate());
+    const longDate = escapeHtml(formatUnlockDateLong());
+
     host.innerHTML =
-      '<button class="gift-card" type="button" data-gift="birthday">' +
+      '<button class="gift-card locked" type="button" data-gift="birthday" aria-label="Birthday gift, unlocks on ' +
+      longDate +
+      '">' +
       '<span class="gift-icon" aria-hidden="true">🎂</span>' +
-      (PREVIEW
-        ? '<span class="preview-chip">Preview</span>'
-        : '<span class="gift-kicker">unlocked</span>') +
+      '<span class="lock-badge" aria-hidden="true">' +
+      LOCK_ICON_SVG +
+      "</span>" +
+      '<span class="unlock-badge">Unlocks on ' +
+      shortDate +
+      "</span>" +
       '<span class="block mt-4 display" style="font-size:1.55rem;color:#1b2b22;">Birthday Gift</span>' +
-      '<span class="block mt-2 text-sm leading-relaxed" style="color:#5b6a60;">Five letters, one photo, and a final message from Ian.</span>' +
-      '<span class="gift-cta">Open gift <span aria-hidden="true">→</span></span>' +
+      '<span class="block mt-2 text-sm leading-relaxed" style="color:#5b6a60;">A birthday surprise, sealed until ' +
+      shortDate +
+      ".</span>" +
+      '<span class="countdown" aria-label="Countdown to unlock">' +
+      '<span class="count-box"><b data-cd="days">00</b><span>Days</span></span>' +
+      '<span class="count-box"><b data-cd="hours">00</b><span>Hours</span></span>' +
+      '<span class="count-box"><b data-cd="minutes">00</b><span>Minutes</span></span>' +
+      '<span class="count-box"><b data-cd="seconds">00</b><span>Seconds</span></span>' +
+      "</span>" +
+      '<span class="unlock-date">Opens ' +
+      longDate +
+      "</span>" +
+      '<span class="gift-cta" style="color:#8b7a58;">Locked for now <span aria-hidden="true">✦</span></span>' +
       "</button>";
+
+    updateCountdown();
+  }
+
+  function updateCountdown() {
+    const target = birthdayUnlockDate();
+    const remaining = target.getTime() - Date.now();
+
+    const values = {
+      days: Math.max(0, Math.floor(remaining / 86400000)),
+      hours: Math.max(0, Math.floor((remaining % 86400000) / 3600000)),
+      minutes: Math.max(0, Math.floor((remaining % 3600000) / 60000)),
+      seconds: Math.max(0, Math.floor((remaining % 60000) / 1000))
+    };
+
+    $$("[data-cd]").forEach((node) => {
+      const unit = node.getAttribute("data-cd");
+      if (unit && Object.prototype.hasOwnProperty.call(values, unit)) {
+        node.textContent = pad2(values[unit]);
+      }
+    });
+  }
+
+  let wasLocked = !isBirthdayUnlocked();
+
+  function tickBirthdayLock() {
+    if (isBirthdayUnlocked()) {
+      if (wasLocked) {
+        wasLocked = false;
+        renderBirthdayCard();
+        toast("The Birthday Gift is unlocked now 🎂");
+      }
+      return;
+    }
+    updateCountdown();
   }
 
   /* ------------------------------------------------------------------ *
@@ -2720,6 +2826,22 @@
    *  QR code — clean URL, festive frame, PNG download
    * ------------------------------------------------------------------ */
   function cleanBaseUrl() {
+    // Always share the live site, even if this copy is opened from a local
+    // file or a localhost preview server.
+    const configured = String(CONFIG.siteUrl || "").trim();
+    if (configured) {
+      try {
+        const url = new URL(configured);
+        if (url.protocol === "http:" || url.protocol === "https:") {
+          url.search = "";
+          url.hash = "";
+          return url.href;
+        }
+      } catch (error) {
+        /* Fall back to the current page URL below. */
+      }
+    }
+
     const url = new URL(window.location.href);
     url.search = "";
     url.hash = "";
@@ -3331,6 +3453,14 @@
         }
 
         if (gift === "birthday") {
+          if (!isBirthdayUnlocked()) {
+            card.classList.remove("shake");
+            void card.offsetWidth;
+            card.classList.add("shake");
+            window.setTimeout(() => card.classList.remove("shake"), 600);
+            toast("The Birthday Gift opens on " + formatUnlockDateLong() + " — not long now.");
+            return;
+          }
           playFlowerCurtain(() => showView("birthday"));
           return;
         }
@@ -3470,12 +3600,21 @@
       qrDownload.addEventListener("click", () => QR.download());
     }
 
+    /* Birthday lock countdown */
+    if (!isBirthdayUnlocked()) updateCountdown();
+    window.setInterval(tickBirthdayLock, 1000);
+
+    window.addEventListener("focus", () => {
+      if (!isBirthdayUnlocked()) updateCountdown();
+    });
+
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
         Memories.stop();
         if (state.view === "music") MusicTab.stop();
         return;
       }
+      if (!isBirthdayUnlocked()) updateCountdown();
       if (state.view === "memories") Memories.start();
     });
   }

@@ -9,10 +9,19 @@
 
 const CONFIG = {
   /*
-   * Birthday gift is open on every visit for now. The old March 13 date
-   * lock has been removed; the fields below drive the dedicated Ian view
-   * that opens after the fifth birthday letter is closed.
+   * Public URL for the live gift. The QR code uses this value so scanning
+   * always opens the Netlify site, even when the page is opened locally.
    */
+  siteUrl: "https://michie-gift.netlify.app/",
+
+  /*
+   * Birthday Gift lock.
+   * The section stays locked until March 8, 2027 (local time) and opens
+   * permanently from that date onward.
+   */
+  birthdayUnlockYear: 2027,
+  birthdayMonth: 3,
+  birthdayDay: 8,
 
   // The birthday photo stays inside the Birthday Gift section.
   centerPhotoUrl: "./foto_michie.png",
